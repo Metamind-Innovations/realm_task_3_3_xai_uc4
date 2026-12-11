@@ -1,4 +1,6 @@
 import argparse
+import shutil
+import uuid
 from typing import Dict, Literal, List, Any, Tuple, Union
 import pandas as pd
 from pathlib import Path
@@ -9,6 +11,8 @@ from utils import is_between, load_csv, store_json, concat_dfs, TARGET_COLS
 
 RANDOM_STATE = 2025
 NUMBER_REPEATS = 5
+# Parallel model calls for permutation importance (-1 = all CPU cores)
+DEFAULT_N_JOBS = -1
 CATEGORICAL_COLUMNS = ["Sex"]
 NUMERICAL_COLUMNS = [
     "age",
@@ -108,7 +112,10 @@ def data_imputation(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def feature_permutation(
-        X: pd.DataFrame, y: pd.Series, model: DockerModelWrapper
+        X: pd.DataFrame,
+        y: pd.Series,
+        model: DockerModelWrapper,
+        n_jobs: int = DEFAULT_N_JOBS,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
     Compute feature importance using permutation importance with a Dockerized model.
@@ -121,6 +128,8 @@ def feature_permutation(
         X (pd.DataFrame): Input features used for prediction.
         y (pd.Series): True target values corresponding to `X`.
         model (DockerModelWrapper): Dockerized model wrapper.
+        n_jobs (int, optional): Number of features processed in parallel, i.e. concurrent
+            model calls. -1 uses all CPU cores. Defaults to `DEFAULT_N_JOBS`.
 
     Returns:
         Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -140,7 +149,7 @@ def feature_permutation(
         scoring="f1",
         n_repeats=NUMBER_REPEATS,
         random_state=RANDOM_STATE,
-        n_jobs=-1,
+        n_jobs=n_jobs,
     )
 
     summary_results = list(
@@ -234,6 +243,7 @@ def run_explainability_analysis(
         docker_image: str,
         in_docker_run: bool,
         target_cols: List[str] = TARGET_COLS,
+        n_jobs: int = DEFAULT_N_JOBS,
 ) -> None:
     """
     Runs an explainability analysis on tabular data using either permutation importance
@@ -249,6 +259,11 @@ def run_explainability_analysis(
            computes feature importances.
         5. Stores detailed and summary results of all targets as JSON, keyed by target.
 
+    For feature permutation, the model predictions are shared between targets: the shuffled
+    inputs are identical for every target (fixed random state) and each model call predicts
+    all targets, so predictions are cached for the duration of the run and the model is
+    called only once per distinct input. Results are identical to running each target alone.
+
     Args:
         tabular_data (Union[str, Path]): Path to CSV file containing input features.
         actual_target (Union[str, Path]): Path to CSV file containing true target labels
@@ -258,6 +273,7 @@ def run_explainability_analysis(
         docker_image (str) : The docker image to run.
         in_docker_run (bool) : Indicates if the script is being executed inside the container.
         target_cols (List[str], optional): Target columns to analyse. Defaults to all model outputs.
+        n_jobs (int, optional): Concurrent model calls for feature permutation (-1 = all CPU cores).
     """
 
     output_dir = Path(output_dir)
@@ -279,26 +295,41 @@ def run_explainability_analysis(
     results = {}
     detailed_results = {}
 
-    for target_col in target_cols:
-        print(f"Running {method} analysis for target: {target_col}")
+    # Prediction cache shared by the targets (feature permutation only, removed at the end).
+    # Counterfactuals sample new random inputs per target, so caching would not help there.
+    cache_dir = (
+        Path("temp_mount").resolve() / f"prediction_cache_{uuid.uuid4().hex}"
+        if method == "feature_permutation"
+        else None
+    )
 
-        model = DockerModelWrapper(
-            target=target_col, docker_image=docker_image, in_docker_run=in_docker_run
-        )
+    try:
+        for target_col in target_cols:
+            print(f"Running {method} analysis for target: {target_col}")
 
-        # Perform analysis
-        if method == "feature_permutation":
-            results[target_col], detailed_results[target_col] = feature_permutation(
-                X=tabular_data, y=actual_target[target_col], model=model
+            model = DockerModelWrapper(
+                target=target_col,
+                docker_image=docker_image,
+                in_docker_run=in_docker_run,
+                cache_dir=cache_dir,
             )
 
-        elif method == "counterfactuals":
-            results[target_col], detailed_results[target_col] = counterfactuals(
-                X=tabular_data,
-                y=actual_target[[target_col]],
-                target_col=target_col,
-                model=model,
-            )
+            # Perform analysis
+            if method == "feature_permutation":
+                results[target_col], detailed_results[target_col] = feature_permutation(
+                    X=tabular_data, y=actual_target[target_col], model=model, n_jobs=n_jobs
+                )
+
+            elif method == "counterfactuals":
+                results[target_col], detailed_results[target_col] = counterfactuals(
+                    X=tabular_data,
+                    y=actual_target[[target_col]],
+                    target_col=target_col,
+                    model=model,
+                )
+    finally:
+        if cache_dir is not None:
+            shutil.rmtree(cache_dir, ignore_errors=True)
 
     # Store results to output dir
     store_json(
@@ -370,6 +401,14 @@ def main():
         default=False,
         help="Indicates if the script will be executed inside the container of the provided docker image",
     )
+
+    parser.add_argument(
+        "--n_jobs",
+        type=int,
+        default=DEFAULT_N_JOBS,
+        help="Concurrent model calls for permutation feature importance (-1 = all CPU cores). "
+             "Lower values can be faster if the model itself uses several CPU cores.",
+    )
     args = parser.parse_args()
 
     if not is_between(x=args.sensitivity):
@@ -382,6 +421,7 @@ def main():
         sensitivity=args.sensitivity,
         docker_image=args.docker_image,
         in_docker_run=args.in_docker,
+        n_jobs=args.n_jobs,
     )
 
 

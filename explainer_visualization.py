@@ -1,4 +1,4 @@
-from typing import Union, Dict, List
+from typing import Union, Dict, List, Optional, Tuple
 import pandas as pd
 import matplotlib.pyplot as plt
 import argparse
@@ -40,6 +40,32 @@ def is_counterfactuals(data: list) -> bool:
     )
 
 
+def compute_x_limits(importances: List[float]) -> Tuple[float, float]:
+    """Compute x-axis limits that include 0 and leave room for the value labels.
+
+    Bars start at 0, so the axis always includes 0. Labels are drawn at the end of each bar
+    (right of positive and zero bars, left of negative bars), so space is added on the right
+    in all cases (also when all values are <= 0, for the labels of the zero bars) and on the
+    left when there are negative values.
+
+    :param importances: All importance values that will be drawn on the axis.
+    :type importances: List[float]
+    :returns: (x_min, x_max) axis limits.
+    :rtype: Tuple[float, float]
+    """
+
+    data_min = min(min(importances), 0)
+    data_max = max(max(importances), 0)
+    # Avoid a zero-width axis when all importances are 0
+    data_range = (data_max - data_min) or 1
+
+    padding = data_range * 0.15
+    x_min = data_min - padding if data_min < 0 else 0
+    x_max = data_max + padding
+
+    return x_min, x_max
+
+
 def plot_importances(
         ax,
         features: Union[list, pd.Series],
@@ -47,11 +73,12 @@ def plot_importances(
         title: str = "",
         xlabel: str = "",
         ylabel: str = "",
+        x_limits: Optional[Tuple[float, float]] = None,
 ) -> None:
     """Plot a horizontal bar chart of feature importances with annotations on the given axis.
     Features and importances can be provided as lists or pandas Series.
-    The function adds a small space after the longest bar and annotates each bar
-    with its importance value.
+    The function annotates each bar with its importance value and keeps space for the
+    labels on both sides of the bars.
 
     :param ax: Matplotlib axis to draw on.
     :param features: Names of the features.
@@ -64,6 +91,9 @@ def plot_importances(
     :type xlabel: str, optional
     :param ylabel: Label for the y-axis. Defaults to "".
     :type ylabel: str, optional
+    :param x_limits: Fixed (min, max) x-axis limits, e.g. shared by several subplots.
+                     Defaults to None (computed from `importances`).
+    :type x_limits: tuple[float, float], optional
     """
 
     bars = ax.barh(features, importances, color="steelblue")
@@ -73,15 +103,10 @@ def plot_importances(
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
 
-    xmin = min(importances)
-    xmax = max(importances)
-    # Avoid a zero-width axis when all importances are equal (e.g. all 0)
-    x_range = (xmax - xmin) or (abs(xmax) or 1)
-
-    xlim_min = xmin - (x_range * 0.12) if xmin < 0 else 0
-    xlim_max = xmax + (x_range * 0.12) if xmax > 0 else x_range * 0.12
-
-    ax.set_xlim(xlim_min, xlim_max)
+    if x_limits is None:
+        x_limits = compute_x_limits(importances)
+    ax.set_xlim(*x_limits)
+    x_range = x_limits[1] - x_limits[0]
 
     for bar, val in zip(bars, importances):
         if val >= 0:
@@ -135,14 +160,14 @@ def visualize_explanations(analysis_results: Path, output_dir: Path) -> None:
     if is_feature_permulation_results(first_results):
         method = "feature_permutation" if method_from_metadata is None else method_from_metadata
         sort_column = "Permutation_Importance"
-        explanation_text = ("Positive values indicate features that improve model performance; "
+        explanation_text = ("Positive values indicate features that improve model performance. "
                             "Negative values indicate features that degrade model performance when used by the model.")
     elif is_counterfactuals(first_results):
         method = "counterfactuals" if method_from_metadata is None else method_from_metadata
         sort_column = "Counterfactuals_Importance"
         explanation_text = (
-            "Shows which characteristics would need to change to alter the model's prediction for each outcome; "
-            "higher values indicate features that are key drivers of the model's decisions")
+            "Shows which characteristics would need to change to alter the model's prediction for each outcome. "
+            "Higher values indicate features that are key drivers of the model's decisions.")
     else:
         raise ValueError(
             "Invalid data passed. Expected keys were not found in analysis results."
@@ -153,6 +178,12 @@ def visualize_explanations(analysis_results: Path, output_dir: Path) -> None:
         title = f'Sensitivity [0,1]: {sensitivity}, Methodology: {formatted_method}'
     else:
         title = f"{formatted_method} Importance Analysis"
+
+    # Common x-axis for all outputs, so that bar lengths are comparable across subplots
+    all_importances = [
+        row[sort_column] for target in targets for row in results_per_target[target]
+    ]
+    shared_x_limits = compute_x_limits(all_importances)
 
     n_cols = len(targets)
     fig, axes = plt.subplots(1, n_cols, figsize=(8 * n_cols, 6), squeeze=False)
@@ -169,6 +200,7 @@ def visualize_explanations(analysis_results: Path, output_dir: Path) -> None:
             title=target_label(target),
             xlabel="Importance",
             ylabel="Feature" if col == 0 else "",
+            x_limits=shared_x_limits,
         )
 
     fig.text(0.5, 0.01, explanation_text, ha='center', fontsize=10,
