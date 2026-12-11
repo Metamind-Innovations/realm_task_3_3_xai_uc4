@@ -4,6 +4,27 @@ from typing import Any, Union, Optional, Dict, List
 from pathlib import Path
 import numpy as np
 
+# Model outputs analysed in every execution (order is used for JSON keys and plot rows/columns)
+TARGET_COLS = ["VenDep", "ARF", "Mortality"]
+
+TARGET_DESCRIPTIONS = {
+    "VenDep": "Ventilator Dependence",
+    "ARF": "Acute Respiratory Failure",
+    "Mortality": "Mortality",
+}
+
+
+def target_label(target: str) -> str:
+    """Human-readable label of a model output, e.g. 'Acute Respiratory Failure (ARF)'.
+
+    :param target: Target column name.
+    :type target: str
+    :returns: Description with the column name in parentheses, or just the name if they are equal.
+    :rtype: str
+    """
+    description = TARGET_DESCRIPTIONS.get(target, target)
+    return description if description == target else f"{description} ({target})"
+
 
 def load_csv(file_path: Union[str, Path]) -> Optional[pd.DataFrame]:
     """Load a CSV file into a pandas DataFrame.

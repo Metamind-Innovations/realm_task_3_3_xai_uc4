@@ -79,19 +79,21 @@ The input data is expected to be in CSV format with the following structure (sho
 |------|-----|------------|----------------|---------------|------------|--------|-----------|-----|---------|------|-----|------|-------------|--------------------------|------------------------|-------------|--------------------------|
 | 55.0 | 0.0 | 9.5        | 215.0          | 115.0         | 3.7        | 175.0  | 3.3       | 40.0| 181.0   | 6.75 | 56.0| 48.0 | 28.0        | 18.03                    | 0.91                   | 0.9  | 9.6 |
 
-The provided groundtruth labels have the following structure:
+The analyses are executed for all three model outputs (VenDep, ARF, Mortality) in a single execution. Each output is analyzed independently. Therefore, the groundtruth labels file must contain one column per output, with rows aligned to the input data:
 
-| VenDep |
-|--------|
-| 1 |
-| 0 |
+| VenDep | ARF | Mortality |
+|--------|-----|-----------|
+| 1 | 0 | 0 |
+| 0 | 0 | 1 |
 
-The model output predictions have the following structure:
+The model output predictions have the same structure:
 
 | VenDep | ARF | Mortality |
 |--------|-----|-----------|
 | 1 | 0 | 0 |
 | 0 | 0 | 0 |
+
+Note: The provided sample groundtruth files contain a single label column each. To run the analyses, a groundtruth file with all three columns for the same input rows is required.
 
 ### Running the ASCOPD Model
 
@@ -121,16 +123,16 @@ In order for the analyses to be executed:
 The fairness and bias analysis can be executed independently using the following command:
 
 ```bash
-python fairness_bias_analysis.py --tabular_data '/path/to/the/input_data/VenDep_X_sample.csv' --actual_target '/path/to/the/groundtruth_labels/VenDep_Y_sample.csv' --pred_target '/path/to/the/model_predictions/output.csv' --target_col VenDep --output 'output/fairness_analysis.json'
+python fairness_bias_analysis.py --tabular_data '/path/to/the/input_data/X.csv' --actual_target '/path/to/the/groundtruth_labels/y.csv' --pred_target '/path/to/the/model_predictions/output.csv' --output 'output/fairness_analysis.json'
 ```
 
 Arguments:
 
 - `--tabular_data`: Path to the input tabular data CSV file.
-- `--actual_target`: Path to the actual target labels CSV file.
-- `--pred_target`: Path to the model's predicted labels CSV file.
-- `--target_col`: The name of the target column in the CSV files, can be one of `VenDep`, `ARF`, or `Mortality`.
-- `--output`: Path to save the output JSON file containing the fairness and bias metrics.
+- `--actual_target`: Path to the actual target labels CSV file (columns `VenDep`, `ARF`, `Mortality`).
+- `--pred_target`: Path to the model's predicted labels CSV file (columns `VenDep`, `ARF`, `Mortality`).
+- `--output`: Path to save the output JSON file containing the fairness and bias metrics of all three outputs.
+- `--age_col`, `--gender_col` (optional): Names of the demographic columns. Defaults are `age` and `Sex`.
 
 Visualization of the results can be done using the `fairness_bias_visualization.py` script:
 
@@ -148,103 +150,140 @@ Arguments:
 The explainability analysis can be executed independently using the following command:
 
 ```bash
-python explainer.py --tabular_data '/path/to/the/input_data/VenDep_X_sample.csv' --actual_target 'path/to/the/groundtruth_labels/VenDep_Y_sample.csv' --target_col VenDep --sensitivity 0.7 --output output --docker_image forth_copd --in_docker False
+python explainer.py --tabular_data '/path/to/the/input_data/X.csv' --actual_target 'path/to/the/groundtruth_labels/y.csv' --sensitivity 0.7 --output output --docker_image forth_copd --in_docker False
 ```
+
+The explainer runs for each of the three model outputs independently. Each model call returns all three outputs,
+and the analysis of each output uses only its own column.
+
+***IMPORTANT***: Counterfactual explanations (sensitivity >= 0.5) require at least 10 rows of data in the input tabular dataset.
 
 Arguments:
 
 - `--tabular_data`: Path to the input tabular data CSV file.
-- `--actual_target`: Path to the actual target labels CSV file.
-- `--target_col`: The name of the target column in the CSV files, can be one of `VenDep`, `ARF`, or `Mortality`.
+- `--actual_target`: Path to the actual target labels CSV file (columns `VenDep`, `ARF`, `Mortality`).
 - `--sensitivity`: Sensitivity value (between 0 and 1) to determine the explainability technique to be used. Default is
   `0.7`.
 - `--output`: Directory to save the output files (explanations and visualizations). Default is `output`.
 - `--docker_image`: Name of the Docker image containing the ASCOPD model. Default is `forth_copd`.
 - `--in_docker`: Boolean flag indicating whether the script is being run inside the provided image Docker container.
   Default is `False`.
+- `--n_jobs` (optional): Number of concurrent model calls for permutation feature importance. Default is `-1` (all CPU
+  cores). Lower values can be faster if the model itself uses several CPU cores. It does not affect counterfactual
+  explanations. In the Kubeflow pipeline the default is used.
 
 Visualization of the results can be done with the `explainer_visualization.py` script:
 
 ```bash
-python explainer_visualization.py --analysis_results output/feature_permutation_analysis.json --output output
+python explainer_visualization.py --analysis_results output/counterfactuals_analysis.json --output output
 ```
+
+Use `output/feature_permutation_analysis.json` instead if the analysis was run with a sensitivity below 0.5.
 
 Arguments:
 
 - `--analysis_results`: Path to the JSON file containing the explainability results.
 - `--output`: Directory to save the generated visualizations. Default is `output`.
 
-Alternatively, the analyses can be executed as part of the Kubeflow pipeline component, as described in
-the [Kubeflow Pipeline Component](#kubeflow-pipeline-component) section below.
+Alternatively, the analyses can be executed as part of the Kubeflow pipeline component, as described in the [Kubeflow Pipeline Component](#kubeflow-pipeline-component) section below.
 
 ## JSON Output
 
 ### Fairness and Bias Analysis Output
 
-The fairness and bias analysis outputs a JSON file, `fairness_bias_analysis.json`, with the following structure. The
-metrics are calculated based on two demographic attributes, `age` and `Sex`.
+The fairness and bias analysis outputs a JSON file, `fairness_analysis.json`, with the following structure.
+The metrics are calculated for each model output (under `results`, keyed by `VenDep`, `ARF`, `Mortality`) based on two demographic attributes, `age` and `Sex`. The structure of a single output is shown below (`ARF` and `Mortality` follow the same structure).
 
 ```json
 {
-  "equalized_odds_metrics": {
-    "age": {
-      "error_rates_by_group": {
-        "55-69": {
-          "false_positive_rate": 0.16666666666666666
-        },
-        "70+": {
-          "false_positive_rate": 0.09090909090909091
-        },
-        "40-54": {
-          "false_positive_rate": 0.0
-        },
-        "<40": {
-          "false_positive_rate": 0.125
-        }
-      }
-    },
-    "Sex": {
-      "error_rates_by_group": {
-        "1.0": {
-          "false_positive_rate": 0.17647058823529413
-        },
-        "0.0": {
-          "false_positive_rate": 0.041666666666666664
-        }
-      }
-    }
+  "metadata": {
+    "fairness_method": "equalized_odds",
+    "bias_method": "demographic_parity",
+    "targets": ["VenDep", "ARF", "Mortality"]
   },
-  "demographic_parity_metrics": {
-    "age": {
-      "prediction_rates_by_group": {
-        "55-69": 0.4,
-        "70+": 0.19230769230769232,
-        "40-54": 0.16666666666666666,
-        "<40": 0.125
+  "results": {
+    "VenDep": {
+      "equalized_odds_metrics": {
+        "age": {
+          "error_rates_by_group": {
+            "55-69": {
+              "false_positive_rate": 0.16666666666666666
+            },
+            "70+": {
+              "false_positive_rate": 0.09090909090909091
+            },
+            "40-54": {
+              "false_positive_rate": 0.0
+            },
+            "<40": {
+              "false_positive_rate": 0.125
+            }
+          }
+        },
+        "Sex": {
+          "error_rates_by_group": {
+            "1.0": {
+              "false_positive_rate": 0.17647058823529413
+            },
+            "0.0": {
+              "false_positive_rate": 0.041666666666666664
+            }
+          }
+        }
+      },
+      "demographic_parity_metrics": {
+        "age": {
+          "prediction_rates_by_group": {
+            "55-69": 0.4,
+            "70+": 0.19230769230769232,
+            "40-54": 0.16666666666666666,
+            "<40": 0.125
+          }
+        },
+        "Sex": {
+          "prediction_rates_by_group": {
+            "1.0": 0.25,
+            "0.0": 0.2
+          }
+        }
       }
     },
-    "Sex": {
-      "prediction_rates_by_group": {
-        "1.0": 0.25,
-        "0.0": 0.2
-      }
-    }
+    "ARF": { ... },
+    "Mortality": { ... }
   }
 }
 ```
 
 ### Explainability Analysis Output
 
-The explainability analysis outputs can either refer to permutation feature importance or counterfactual explanations,
-depending on the sensitivity value provided as input.
+The explainability analysis outputs can either refer to permutation feature importance or counterfactual explanations, depending on the sensitivity value provided as input.
+
+Both files of each method contain the results of all three model outputs, keyed by output name:
+
+```json
+{
+  "metadata": {
+    "sensitivity": 0.7,
+    "method": "counterfactuals",
+    "targets": ["VenDep", "ARF", "Mortality"]
+  },
+  "results": {
+    "VenDep": [ ... ],
+    "ARF": [ ... ],
+    "Mortality": [ ... ]
+  }
+}
+```
+
+The `*_detailed_results.json` files have no `metadata`; they are `{"VenDep": ..., "ARF": ..., "Mortality": ...}`.
+The examples below show the content of **a single output** (e.g. `results["VenDep"]`).
 
 #### Permutation Feature Importance Output
 
 If the sensitivity value is less than 0.5, permutation feature importance is applied and the results are saved in two
-JSON files, `feature_permutation_analysis.json` and `feature_permutation_analysis_detailed_results.json`. The structure
-of the output files is as follows:
+JSON files, `feature_permutation_analysis.json` and `feature_permutation_analysis_detailed_results.json`. The structure of the per-output content is as follows:
 
-`feature_permutation_analysis.json`:
+`feature_permutation_analysis.json` (`results["<output>"]`):
 
 ```json
 [
@@ -271,7 +310,7 @@ of the output files is as follows:
 ]
 ```
 
-`feature_permutation_analysis_detailed_results.json`:
+`feature_permutation_analysis_detailed_results.json` (`["<output>"]`):
 
 ```json
 {
@@ -338,11 +377,9 @@ of the output files is as follows:
 
 #### Counterfactual Explanations Output
 
-If the sensitivity value is 0.5 or higher, counterfactual explanations are applied and the results are saved again in
-two JSON files, `counterfactuals_analysis.json` and `counterfactuals_analysis_detailed_results.json`. The structure of
-the output files is as follows:
+If the sensitivity value is 0.5 or higher, counterfactual explanations are applied and the results are saved again in two JSON files, `counterfactuals_analysis.json` and `counterfactuals_analysis_detailed_results.json`. The structure of the per-output content is as follows:
 
-`counterfactuals_analysis.json`:
+`counterfactuals_analysis.json` (`results["<output>"]`):
 
 ```json
 [
@@ -369,7 +406,7 @@ the output files is as follows:
 ]
 ```
 
-`counterfactuals_analysis_detailed_results.json`:
+`counterfactuals_analysis_detailed_results.json` (`["<output>"]`):
 
 ```json
 [
@@ -402,6 +439,9 @@ the output files is as follows:
 
 ### Fairness and Bias Analysis Visualizations
 
+One figure is created per demographic attribute. Each figure has one row per model output (VenDep, ARF, Mortality) and
+two columns: fairness (Equalized Odds) and bias (Demographic Parity), i.e. a 3x2 grid.
+
 Fairness/Bias plots by Age:
 <p align="center">
   <img src="./media/fairness_bias_age.png" width="98%"/>
@@ -414,10 +454,13 @@ Fairness/Bias plots by Sex:
 
 ### Explainability Analysis Visualizations
 
+One figure is created for the selected method, with the feature importances of the three model outputs side by side
+(1x3 grid: VenDep, ARF, Mortality).
+
 Feature Permutation Importance and Counterfactual Explanations Importance Plots
 <p align="center">
-  <img src="./media/Feature%20Permutation%20Importance.png" width="50.4%"/>
-  <img src="./media/Counterfactuals%20Importance.png" width="49%"/>
+  <img src="./media/Feature%20Permutation%20Importance.png" width="98%"/>
+  <img src="./media/Counterfactuals%20Importance.png" width="98%"/>
 </p>
 
 ## Understanding the Results
@@ -467,8 +510,8 @@ for automating the ASCOPD tabular data analysis workflow. This pipeline orchestr
     - `explainer_visualization.py`
     - `fairness_bias_visualization.py`
     - `utils.py`
-    - A `data/` folder containing: `X.csv` (input tabular data), `y.csv` (groundtruth labels), and `output.csv` (model
-      predictions)
+    - A `data/` folder containing: `X.csv` (input tabular data), `y.csv` (groundtruth labels, columns `VenDep`, `ARF`,
+      `Mortality`), and `output.csv` (model predictions, columns `VenDep`, `ARF`, `Mortality`)
 
 - **Fairness/Bias Analysis** (`fairness_analysis`): Executes the fairness and bias analysis using the
   `fairness_bias_analysis.py` script, generating the output mentioned in
@@ -505,7 +548,7 @@ Note that the Docker Model image should be available in a Docker registry, e.g. 
 After configuring the Docker image, the pipeline can be compiled and deployed to a Kubeflow environment by executing:
 
 ```bash
-python .\kubeflow_component\ascopd_pipeline_component.py
+python ./kubeflow_component/ascopd_pipeline_component.py
 ```
 
 The execution will generate a YAML file, `ascopd_pipeline.yaml`, which can be used to create a new pipeline in Kubeflow
@@ -515,10 +558,9 @@ by uploading the file through the Kubeflow UI.
 The Kubeflow UI expects the following pipeline run parameters (arguments) when running:
 
 - `github_repo_url`: URL of the GitHub repository containing the project files and data.
-- `target_col`: The name of the target column in the CSV files, can be one of `VenDep`, `ARF`, or `Mortality`.
 - `branch`: The branch of the GitHub repository to use. Default is `main`.
 - `sensitivity`: Sensitivity value (between 0 and 1) to determine the explainability technique to be used. Default is
-  `0.7`.
+  `0.7`. Values >= 0.5 select counterfactual explanations, which require at least 10 rows in `data/X.csv`.
 
 ![Kubeflow Arguments](./media/kubeflow_arguments.png)
 

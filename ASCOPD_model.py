@@ -1,7 +1,10 @@
+import hashlib
+import os
+import shutil
 import subprocess
 import pandas as pd
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Optional, Union
 from utils import load_csv, store_df_to_csv
 import uuid
 
@@ -14,9 +17,15 @@ class DockerModelWrapper:
         out_mount: str = "temp_mount",
         docker_image: str = "forth_copd",
         in_docker_run: bool = False,
+        cache_dir: Optional[Union[str, Path]] = None,
     ):
         """
         Wrapper for a Dockerized model to allow prediction from Python.
+
+        The model always predicts all outputs (VenDep, ARF, Mortality); the wrapper returns only
+        `target`. If `cache_dir` is given, the full model output for every distinct input is stored
+        there, so wrappers of different targets sharing the same `cache_dir` reuse each other's
+        predictions instead of running the model again for an identical input.
 
         Args:
             target (Literal["VenDep", "ARF", "Mortality"]): Name of the target column
@@ -29,12 +38,15 @@ class DockerModelWrapper:
                 Defaults to `"forth_copd"`.
             in_docker_run (str, optional): Indicates if the class runs inside the container.
                 Defaults to `False`.
+            cache_dir (Union[str, Path], optional): Directory for cached model outputs, keyed by
+                a hash of the input data. Defaults to `None` (no caching).
         """
         self.docker_image = docker_image
         self.in_mount = Path(in_mount).resolve()
         self.out_mount = Path(out_mount).resolve()
         self.target = target
         self.in_docker_run = in_docker_run
+        self.cache_dir = Path(cache_dir).resolve() if cache_dir is not None else None
 
     def fit(self, X=None, y=None):
         """
@@ -65,6 +77,16 @@ class DockerModelWrapper:
         Returns:
             pd.Series: Predictions corresponding to the target column.
         """
+
+        # Return cached predictions if this exact input was already predicted
+        cache_file = None
+        if self.cache_dir is not None:
+            input_hash = hashlib.sha256(
+                X.to_csv(index=False, header=True).encode("utf-8")
+            ).hexdigest()
+            cache_file = self.cache_dir / f"{input_hash}.csv"
+            if cache_file.exists():
+                return load_csv(cache_file)[self.target]
 
         self.in_mount.mkdir(parents=True, exist_ok=True)
         self.out_mount.mkdir(parents=True, exist_ok=True)
@@ -104,6 +126,14 @@ class DockerModelWrapper:
             ]
 
         subprocess.run(cmd, check=True)
+
+        # Store the full model output (all targets) in the cache; write to a temp file and
+        # rename so that parallel workers never read a partially written file
+        if cache_file is not None:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            tmp_cache_file = self.cache_dir / f"{cache_file.stem}_{u_id}.tmp"
+            shutil.copyfile(output_file, tmp_cache_file)
+            os.replace(tmp_cache_file, cache_file)
 
         # Read predictions
         preds = load_csv(output_file)[self.target]
