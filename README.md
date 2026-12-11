@@ -93,6 +93,7 @@ The model output predictions have the same structure:
 | 1 | 0 | 0 |
 | 0 | 0 | 0 |
 
+Note: The provided sample groundtruth files contain a single label column each. To run the analyses, a groundtruth file with all three columns for the same input rows is required.
 
 ### Running the ASCOPD Model
 
@@ -155,7 +156,7 @@ python explainer.py --tabular_data '/path/to/the/input_data/X.csv' --actual_targ
 The explainer runs for each of the three model outputs independently. Each model call returns all three outputs,
 and the analysis of each output uses only its own column.
 
-***IMPORTANT***: Counterfactual explanations (sensitivity >= 0.5) requires at least 10 rows of data in the input tabular dataset.
+***IMPORTANT***: Counterfactual explanations (sensitivity >= 0.5) require at least 10 rows of data in the input tabular dataset.
 
 Arguments:
 
@@ -167,6 +168,9 @@ Arguments:
 - `--docker_image`: Name of the Docker image containing the ASCOPD model. Default is `forth_copd`.
 - `--in_docker`: Boolean flag indicating whether the script is being run inside the provided image Docker container.
   Default is `False`.
+- `--n_jobs` (optional): Number of concurrent model calls for permutation feature importance. Default is `-1` (all CPU
+  cores). Lower values can be faster if the model itself uses several CPU cores. It does not affect counterfactual
+  explanations. In the Kubeflow pipeline the default is used.
 
 Visualization of the results can be done with the `explainer_visualization.py` script:
 
