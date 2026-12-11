@@ -79,24 +79,20 @@ The input data is expected to be in CSV format with the following structure (sho
 |------|-----|------------|----------------|---------------|------------|--------|-----------|-----|---------|------|-----|------|-------------|--------------------------|------------------------|-------------|--------------------------|
 | 55.0 | 0.0 | 9.5        | 215.0          | 115.0         | 3.7        | 175.0  | 3.3       | 40.0| 181.0   | 6.75 | 56.0| 48.0 | 28.0        | 18.03                    | 0.91                   | 0.9  | 9.6 |
 
-The analyses are executed for all three model outputs (VenDep, ARF, Mortality) in a single execution, each output
-analysed independently. Therefore, the groundtruth labels file must contain one column per output, with rows aligned to
-the input data:
+The analyses are executed for all three model outputs (VenDep, ARF, Mortality) in a single execution. Each output is analyzed independently. Therefore, the groundtruth labels file must contain one column per output, with rows aligned to the input data:
 
 | VenDep | ARF | Mortality |
 |--------|-----|-----------|
 | 1 | 0 | 0 |
 | 0 | 0 | 1 |
 
-The model output predictions have the same structure (the model always predicts all three outputs for each input row):
+The model output predictions have the same structure:
 
 | VenDep | ARF | Mortality |
 |--------|-----|-----------|
 | 1 | 0 | 0 |
 | 0 | 0 | 0 |
 
-Note: the provided sample groundtruth files (e.g. `ARF_Y_sample.csv`) contain a single label column each. To run the
-analyses, a groundtruth file with all three columns for the same input rows is required.
 
 ### Running the ASCOPD Model
 
@@ -156,11 +152,10 @@ The explainability analysis can be executed independently using the following co
 python explainer.py --tabular_data '/path/to/the/input_data/X.csv' --actual_target 'path/to/the/groundtruth_labels/y.csv' --sensitivity 0.7 --output output --docker_image forth_copd --in_docker False
 ```
 
-The explainer is run for each of the three model outputs independently. Each model call returns all three outputs,
+The explainer runs for each of the three model outputs independently. Each model call returns all three outputs,
 and the analysis of each output uses only its own column.
 
-Note: counterfactual explanations (sensitivity >= 0.5) require at least 10 input rows, since DiCE computes global
-feature importance over at least 10 query instances.
+***IMPORTANT***: Counterfactual explanations (sensitivity >= 0.5) requires at least 10 rows of data in the input tabular dataset.
 
 Arguments:
 
@@ -186,17 +181,14 @@ Arguments:
 - `--analysis_results`: Path to the JSON file containing the explainability results.
 - `--output`: Directory to save the generated visualizations. Default is `output`.
 
-Alternatively, the analyses can be executed as part of the Kubeflow pipeline component, as described in
-the [Kubeflow Pipeline Component](#kubeflow-pipeline-component) section below.
+Alternatively, the analyses can be executed as part of the Kubeflow pipeline component, as described in the [Kubeflow Pipeline Component](#kubeflow-pipeline-component) section below.
 
 ## JSON Output
 
 ### Fairness and Bias Analysis Output
 
-The fairness and bias analysis outputs a JSON file, `fairness_analysis.json`, with the following structure. The
-metrics are calculated for each model output (under `results`, keyed by `VenDep`, `ARF`, `Mortality`) based on two
-demographic attributes, `age` and `Sex`. The structure of a single output is shown below; `ARF` and `Mortality`
-follow the same structure.
+The fairness and bias analysis outputs a JSON file, `fairness_analysis.json`, with the following structure.
+The metrics are calculated for each model output (under `results`, keyed by `VenDep`, `ARF`, `Mortality`) based on two demographic attributes, `age` and `Sex`. The structure of a single output is shown below (`ARF` and `Mortality` follow the same structure).
 
 ```json
 {
@@ -260,8 +252,7 @@ follow the same structure.
 
 ### Explainability Analysis Output
 
-The explainability analysis outputs can either refer to permutation feature importance or counterfactual explanations,
-depending on the sensitivity value provided as input.
+The explainability analysis outputs can either refer to permutation feature importance or counterfactual explanations, depending on the sensitivity value provided as input.
 
 Both files of each method contain the results of all three model outputs, keyed by output name:
 
@@ -286,8 +277,7 @@ The examples below show the content of **a single output** (e.g. `results["VenDe
 #### Permutation Feature Importance Output
 
 If the sensitivity value is less than 0.5, permutation feature importance is applied and the results are saved in two
-JSON files, `feature_permutation_analysis.json` and `feature_permutation_analysis_detailed_results.json`. The structure
-of the per-output content is as follows:
+JSON files, `feature_permutation_analysis.json` and `feature_permutation_analysis_detailed_results.json`. The structure of the per-output content is as follows:
 
 `feature_permutation_analysis.json` (`results["<output>"]`):
 
@@ -383,9 +373,7 @@ of the per-output content is as follows:
 
 #### Counterfactual Explanations Output
 
-If the sensitivity value is 0.5 or higher, counterfactual explanations are applied and the results are saved again in
-two JSON files, `counterfactuals_analysis.json` and `counterfactuals_analysis_detailed_results.json`. The structure of
-the per-output content is as follows:
+If the sensitivity value is 0.5 or higher, counterfactual explanations are applied and the results are saved again in two JSON files, `counterfactuals_analysis.json` and `counterfactuals_analysis_detailed_results.json`. The structure of the per-output content is as follows:
 
 `counterfactuals_analysis.json` (`results["<output>"]`):
 
@@ -556,7 +544,7 @@ Note that the Docker Model image should be available in a Docker registry, e.g. 
 After configuring the Docker image, the pipeline can be compiled and deployed to a Kubeflow environment by executing:
 
 ```bash
-python .\kubeflow_component\ascopd_pipeline_component.py
+python ./kubeflow_component/ascopd_pipeline_component.py
 ```
 
 The execution will generate a YAML file, `ascopd_pipeline.yaml`, which can be used to create a new pipeline in Kubeflow
@@ -568,7 +556,7 @@ The Kubeflow UI expects the following pipeline run parameters (arguments) when r
 - `github_repo_url`: URL of the GitHub repository containing the project files and data.
 - `branch`: The branch of the GitHub repository to use. Default is `main`.
 - `sensitivity`: Sensitivity value (between 0 and 1) to determine the explainability technique to be used. Default is
-  `0.7`.
+  `0.7`. Values >= 0.5 select counterfactual explanations, which require at least 10 rows in `data/X.csv`.
 
 ![Kubeflow Arguments](./media/kubeflow_arguments.png)
 
