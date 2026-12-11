@@ -1,11 +1,11 @@
 import argparse
 from pathlib import Path
-from typing import Literal, Dict, Tuple, Any, Union
+from typing import Literal, Dict, Tuple, Any, Union, List
 
 import pandas as pd
 from sklearn.metrics import confusion_matrix
 
-from utils import load_csv, store_json, concat_dfs
+from utils import load_csv, store_json, concat_dfs, TARGET_COLS
 
 ANALYSIS_MAP = {
     "equalized_odds": "error_rates_by_group",
@@ -17,7 +17,7 @@ def pass_checks(
         tabular_data: pd.DataFrame,
         actual_target: pd.DataFrame,
         pred_target: pd.DataFrame,
-        target_col: str,
+        target_cols: List[str],
         demographic_cols: Dict[str, str],
 ) -> bool:
     """Validate that input DataFrames and required columns pass basic checks.
@@ -26,7 +26,7 @@ def pass_checks(
         tabular_data (pd.DataFrame): The main tabular dataset with demographic columns.
         actual_target (pd.DataFrame): DataFrame containing the actual target values.
         pred_target (pd.DataFrame): DataFrame containing the predicted target values.
-        target_col (str): The name of the target column that must exist in both
+        target_cols (List[str]): The target columns that must all exist in both
             `actual_target` and `pred_target`.
         demographic_cols (Dict[str, str]): A mapping of demographic categories
             to corresponding column names in `tabular_data`.
@@ -38,7 +38,7 @@ def pass_checks(
         1. None of the inputs are None.
         2. None of the DataFrames are empty.
         3. All DataFrames have the same length.
-        4. `target_col` exists in both `actual_target` and `pred_target`.
+        4. Every column in `target_cols` exists in both `actual_target` and `pred_target`.
         5. At least one demographic column exists in `tabular_data`.
     """
 
@@ -51,10 +51,11 @@ def pass_checks(
     if not (len(tabular_data) == len(actual_target) == len(pred_target)):
         return False
 
-    if (target_col not in actual_target.columns) or (
-            target_col not in pred_target.columns
-    ):
-        return False
+    for target_col in target_cols:
+        if (target_col not in actual_target.columns) or (
+                target_col not in pred_target.columns
+        ):
+            return False
 
     if not any(col in tabular_data.columns for col in demographic_cols.values()):
         return False
@@ -188,33 +189,37 @@ def fairness_bias_analysis(
         tabular_data: Union[str, Path],
         actual_target: Union[str, Path],
         pred_target: Union[str, Path],
-        target_col: str,
         output_path: Union[str, Path],
         demographic_cols: Dict[str, str] = {"age": "age", "gender": "Sex"},
-) -> Dict[str, Any]:
-    """Run fairness and bias analysis using Equalized Odds and Demographic Parity.
+        target_cols: List[str] = TARGET_COLS,
+) -> None:
+    """Run fairness and bias analysis using Equalized Odds and Demographic Parity
+    for every model output (target) independently.
 
     This function loads tabular data, actual target labels, and predicted target labels,
-    validates them, prepares them for analysis, and computes fairness metrics across
-    demographic subgroups. The results are then stored as a JSON file.
+    validates them, and, for each target in `target_cols`, computes fairness metrics
+    across demographic subgroups. The results of all targets are stored in a single
+    JSON file, keyed by target name under "results".
 
     Args:
         tabular_data (Union[str, Path]): Path to the tabular dataset CSV.
-        actual_target (Union[str, Path]): Path to CSV containing actual target labels.
-        pred_target (Union[str, Path]): Path to CSV containing predicted target labels.
-        target_col (str): Column name of the target variable in both actual an
+        actual_target (Union[str, Path]): Path to CSV containing actual target labels
+            (one column per target).
+        pred_target (Union[str, Path]): Path to CSV containing predicted target labels
+            (one column per target).
         output_path (Union[str, Path]): Path where the results JSON will be saved.
         demographic_cols (Dict[str, str], optional): Mapping of demographic keys to their corresponding
                         column names in the tabular data. Defaults to {"age": "age", "gender": "Sex"}.
+        target_cols (List[str], optional): Target columns to analyse. Defaults to all model outputs.
     """
 
     results = {
         "metadata": {
             "fairness_method": "equalized_odds",
-            "bias_method": "demographic_parity"
+            "bias_method": "demographic_parity",
+            "targets": list(target_cols),
         },
-        "equalized_odds_metrics": {},
-        "demographic_parity_metrics": {}
+        "results": {},
     }
 
     # Load data
@@ -223,38 +228,49 @@ def fairness_bias_analysis(
     pred_target = load_csv(pred_target)
 
     if not pass_checks(
-            tabular_data, actual_target, pred_target, target_col, demographic_cols
+            tabular_data, actual_target, pred_target, target_cols, demographic_cols
     ):
-        raise ValueError(f"Inconsistent data provided. Check again the data provided.")
-
-    tabular_data, actual_target, pred_target = prepare_data_for_analysis(
-        tabular_data=tabular_data,
-        actual_target=actual_target,
-        pred_target=pred_target,
-        target_col=target_col,
-        demographic_cols=demographic_cols,
-    )
-
-    # Convert age columns to categorical
-    if demographic_cols.get("age") in tabular_data.columns:
-        tabular_data[demographic_cols.get("age")] = age_to_cat(
-            tabular_data[demographic_cols.get("age")]
+        raise ValueError(
+            f"Inconsistent data provided. Inputs must be non-empty, have the same number of rows, "
+            f"the groundtruth and prediction files must contain the columns {list(target_cols)}, "
+            f"and the tabular data at least one of {list(demographic_cols.values())}."
         )
 
-    # Concatenated df with demographic columns and 'actual', 'pred' columns
-    concat_data = concat_dfs([tabular_data, actual_target, pred_target])
+    for target_col in target_cols:
+        print(f"Running fairness - bias analysis for target: {target_col}")
 
-    # Equalized odds
-    results["equalized_odds_metrics"] = calculate_metric(
-        data=concat_data, demographic_cols=demographic_cols, analysis="equalized_odds"
-    )
+        dem_df, actual_df, pred_df = prepare_data_for_analysis(
+            tabular_data=tabular_data,
+            actual_target=actual_target,
+            pred_target=pred_target,
+            target_col=target_col,
+            demographic_cols=demographic_cols,
+        )
 
-    # Demographic parity
-    results["demographic_parity_metrics"] = calculate_metric(
-        data=concat_data,
-        demographic_cols=demographic_cols,
-        analysis="demographic_parity",
-    )
+        # Convert age columns to categorical (on a copy, the original data is reused per target)
+        dem_df = dem_df.copy()
+        if demographic_cols.get("age") in dem_df.columns:
+            dem_df[demographic_cols.get("age")] = age_to_cat(
+                dem_df[demographic_cols.get("age")]
+            )
+
+        # Concatenated df with demographic columns and 'actual', 'pred' columns
+        concat_data = concat_dfs([dem_df, actual_df, pred_df])
+
+        results["results"][target_col] = {
+            # Equalized odds
+            "equalized_odds_metrics": calculate_metric(
+                data=concat_data,
+                demographic_cols=demographic_cols,
+                analysis="equalized_odds",
+            ),
+            # Demographic parity
+            "demographic_parity_metrics": calculate_metric(
+                data=concat_data,
+                demographic_cols=demographic_cols,
+                analysis="demographic_parity",
+            ),
+        }
 
     # Store results
     if not isinstance(output_path, Path):
@@ -288,12 +304,6 @@ def main():
         "--pred_target", required=True, help="Path to predicted target data CSV file"
     )
     parser.add_argument(
-        "--target_col",
-        required=True,
-        choices=["VenDep", "ARF", "Mortality"],
-        help="Name of target column name in actual and predicted target CSV file",
-    )
-    parser.add_argument(
         "--age_col",
         required=False,
         default="age",
@@ -317,7 +327,6 @@ def main():
         tabular_data=Path(args.tabular_data),
         actual_target=Path(args.actual_target),
         pred_target=Path(args.pred_target),
-        target_col=args.target_col,
         demographic_cols={"age": args.age_col, "gender": args.gender_col},
         output_path=Path(args.output),
     )

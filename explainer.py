@@ -5,7 +5,7 @@ from pathlib import Path
 from sklearn.inspection import permutation_importance
 import dice_ml
 from ASCOPD_model import DockerModelWrapper
-from utils import is_between, load_csv, store_json, concat_dfs
+from utils import is_between, load_csv, store_json, concat_dfs, TARGET_COLS
 
 RANDOM_STATE = 2025
 NUMBER_REPEATS = 5
@@ -34,14 +34,14 @@ NUMERICAL_COLUMNS = [
 def pass_checks(
         tabular_data: pd.DataFrame,
         actual_target: pd.DataFrame,
-        target_col: str,
+        target_cols: List[str],
 ) -> bool:
     """Validate that input DataFrames and required columns pass basic checks.
 
     Args:
         tabular_data (pd.DataFrame): The main tabular dataset.
         actual_target (pd.DataFrame): DataFrame containing the actual target values.
-        target_col (str): The name of the target column that must exist in `actual_target`.
+        target_cols (List[str]): The target columns that must all exist in `actual_target`.
 
     Returns:
         bool: True if all checks pass, otherwise False.
@@ -50,7 +50,7 @@ def pass_checks(
         1. None of the inputs are None.
         2. None of the DataFrames are empty.
         3. DataFrames have the same length.
-        4. `target_col` exists in `actual_target`.
+        4. Every column in `target_cols` exists in `actual_target`.
     """
 
     if (tabular_data is None) or (actual_target is None):
@@ -62,7 +62,7 @@ def pass_checks(
     if not len(tabular_data) == len(actual_target):
         return False
 
-    if target_col not in actual_target.columns:
+    if any(target_col not in actual_target.columns for target_col in target_cols):
         return False
 
     return True
@@ -108,7 +108,7 @@ def data_imputation(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def feature_permutation(
-        X: pd.DataFrame, y: pd.DataFrame, model: DockerModelWrapper
+        X: pd.DataFrame, y: pd.Series, model: DockerModelWrapper
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
     Compute feature importance using permutation importance with a Dockerized model.
@@ -119,7 +119,7 @@ def feature_permutation(
 
     Args:
         X (pd.DataFrame): Input features used for prediction.
-        y (pd.DataFrame): True target values corresponding to `X`.
+        y (pd.Series): True target values corresponding to `X`.
         model (DockerModelWrapper): Dockerized model wrapper.
 
     Returns:
@@ -177,7 +177,7 @@ def counterfactuals(
 
     Args:
         X (pd.DataFrame): Input features dataframe.
-        y (pd.DataFrame): Target labels dataframe.
+        y (pd.DataFrame): Target labels dataframe with a single column `target_col`.
         target_col (str): Name of the target column in y.
         model (DockerModelWrapper): Pretrained Dockerized model wrapper.
 
@@ -229,63 +229,76 @@ def counterfactuals(
 def run_explainability_analysis(
         tabular_data: Union[str, Path],
         actual_target: Union[str, Path],
-        target_col: str,
         output_dir: Union[str, Path],
         sensitivity: float,
         docker_image: str,
         in_docker_run: bool,
-) -> List[Dict[str, Any]]:
+        target_cols: List[str] = TARGET_COLS,
+) -> None:
     """
     Runs an explainability analysis on tabular data using either permutation importance
-    or counterfactuals, depending on the specified sensitivity.
+    or counterfactuals, depending on the specified sensitivity, for every model output
+    (target) independently.
     The function:
         1. Loads tabular feature data and actual target labels.
         2. Checks data consistency.
         3. Selects the explainability method based on sensitivity.
            - Low sensitivity (<0.5): Feature permutation
            - High sensitivity (>=0.5): Counterfactuals
-        4. Configures the Dockerized model.
-        5. Computes feature importances.
-        6. Stores detailed results (if applicable) and summary results as JSON.
+        4. For each target: configures the Dockerized model for that output and
+           computes feature importances.
+        5. Stores detailed and summary results of all targets as JSON, keyed by target.
 
     Args:
         tabular_data (Union[str, Path]): Path to CSV file containing input features.
-        actual_target (Union[str, Path]): Path to CSV file containing true target labels.
-        target_col (str): Name of the target column for the model.
+        actual_target (Union[str, Path]): Path to CSV file containing true target labels
+            (one column per target).
         output_dir (Path): Directory where results will be stored.
         sensitivity (float): Sensitivity parameter (0 to 1) controlling the method selection.
         docker_image (str) : The docker image to run.
-        in_docker (bool) : Indicates if the script is being executed inside the container.
+        in_docker_run (bool) : Indicates if the script is being executed inside the container.
+        target_cols (List[str], optional): Target columns to analyse. Defaults to all model outputs.
     """
 
-    # Init results
-    results = [{}]
+    output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Load data
     tabular_data = load_csv(tabular_data)
     actual_target = load_csv(actual_target)
 
-    if not pass_checks(tabular_data, actual_target, target_col):
-        raise ValueError(f"Inconsistent data provided. Check again the data provided.")
+    if not pass_checks(tabular_data, actual_target, target_cols):
+        raise ValueError(
+            f"Inconsistent data provided. Inputs must be non-empty, have the same number of rows, "
+            f"and the groundtruth file must contain the columns {list(target_cols)}."
+        )
 
     method = select_method(sensitivity)
     print(f"Using method: {method} based on sensitivity: {sensitivity}")
 
-    model = DockerModelWrapper(
-        target=target_col, docker_image=docker_image, in_docker_run=in_docker_run
-    )
+    results = {}
+    detailed_results = {}
 
-    # Perform analysis
-    if method == "feature_permutation":
-        results, detailed_results = feature_permutation(
-            X=tabular_data, y=actual_target, model=model
+    for target_col in target_cols:
+        print(f"Running {method} analysis for target: {target_col}")
+
+        model = DockerModelWrapper(
+            target=target_col, docker_image=docker_image, in_docker_run=in_docker_run
         )
 
-    elif method == "counterfactuals":
-        results, detailed_results = counterfactuals(
-            X=tabular_data, y=actual_target, target_col=target_col, model=model
-        )
+        # Perform analysis
+        if method == "feature_permutation":
+            results[target_col], detailed_results[target_col] = feature_permutation(
+                X=tabular_data, y=actual_target[target_col], model=model
+            )
+
+        elif method == "counterfactuals":
+            results[target_col], detailed_results[target_col] = counterfactuals(
+                X=tabular_data,
+                y=actual_target[[target_col]],
+                target_col=target_col,
+                model=model,
+            )
 
     # Store results to output dir
     store_json(
@@ -296,7 +309,8 @@ def run_explainability_analysis(
     json_data = {
         "metadata": {
             "sensitivity": sensitivity,
-            "method": method
+            "method": method,
+            "targets": list(target_cols),
         },
         "results": results
     }
@@ -329,12 +343,6 @@ def main():
         "--actual_target",
         required=True,
         help="Path to groundtruth target data CSV file",
-    )
-    parser.add_argument(
-        "--target_col",
-        required=True,
-        choices=["VenDep", "ARF", "Mortality"],
-        help="Name of target column name in actual and predicted target CSV file",
     )
     parser.add_argument(
         "--output",
@@ -370,7 +378,6 @@ def main():
     run_explainability_analysis(
         tabular_data=args.tabular_data,
         actual_target=args.actual_target,
-        target_col=args.target_col,
         output_dir=Path(args.output),
         sensitivity=args.sensitivity,
         docker_image=args.docker_image,

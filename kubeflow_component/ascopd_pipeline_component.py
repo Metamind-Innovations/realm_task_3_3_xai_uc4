@@ -89,18 +89,18 @@ def fairness_analysis(
         project_files: Input[Model],
         data: Input[Dataset],
         fairness_results: Output[Dataset],
-        target_col: str,
 ) -> None:
-    """Run fairness and bias analysis using the ASCOPD model.
+    """Run fairness and bias analysis using the ASCOPD model predictions.
     This component installs required Python packages, executes the
-    `fairness_bias_analysis.py` script from the project repository, and writes
-    results to the `fairness_results` output.
+    `fairness_bias_analysis.py` script from the project repository for all
+    model outputs (VenDep, ARF, Mortality), and writes results to the
+    `fairness_results` output.
 
     Args:
         project_files (Input[Model]): Input path containing project scripts.
-        data (Input[Dataset]): Input path containing `X.csv`, `y.csv`, and `output.csv`.
+        data (Input[Dataset]): Input path containing `X.csv`, `y.csv`, and `output.csv`
+            (`y.csv` and `output.csv` with columns VenDep, ARF, Mortality).
         fairness_results (Output[Dataset]): Output path for fairness analysis results (JSON).
-        target_col (str): Target column for the analysis.
     """
     from pathlib import Path
     import subprocess
@@ -127,8 +127,6 @@ def fairness_analysis(
         str(data_path / "y.csv"),
         "--pred_target",
         str(data_path / "output.csv"),
-        "--target_col",
-        target_col,
         "--output",
         str(results_path / "fairness_analysis.json"),
     ]
@@ -154,19 +152,19 @@ def explainer_analysis(
         data: Input[Dataset],
         explainer_results: Output[Dataset],
         sensitivity: float,
-        target_col: str,
 ) -> None:
-    """Run explainer analysis on the ASCOPD model using Docker.
-    This component installs Docker and required Python packages, pulls the specified
-    Docker image, executes the `explainer.py` script from the project repository,
-    and writes the results to the `explainer_results` output.
+    """Run explainer analysis on the ASCOPD model.
+    This component runs inside the ASCOPD model image (base_image), installs the
+    required Python packages, executes the `explainer.py` script from the project
+    repository for all model outputs (VenDep, ARF, Mortality), calling the model
+    binary directly, and writes the results to the `explainer_results` output.
 
     Args:
         project_files (Input[Model]): Input path containing project scripts.
-        data (Input[Dataset]): Input path containing `X.csv` and `y.csv`.
+        data (Input[Dataset]): Input path containing `X.csv` and `y.csv`
+            (`y.csv` with columns VenDep, ARF, Mortality).
         explainer_results (Output[Dataset]): Output path for explainer results.
         sensitivity (float): Sensitivity parameter for the explainer script.
-        target_col (str): Target column for the analysis.
     """
     from pathlib import Path
     import subprocess
@@ -191,8 +189,6 @@ def explainer_analysis(
         str(data_path / "X.csv"),
         "--actual_target",
         str(data_path / "y.csv"),
-        "--target_col",
-        target_col,
         "--sensitivity",
         str(sensitivity),
         "--output",
@@ -345,21 +341,17 @@ def fairness_bias_visualization(
 )
 def ascopd_pipeline(
         github_repo_url: str,
-        target_col: str,
         branch: str = "main",
         sensitivity: float = 0.7,
 ):
-    """Pipeline to run ASCOPD model fairness/bias and explainer analyses.
+    """Pipeline to run ASCOPD model fairness/bias and explainer analyses
+    for all model outputs (VenDep, ARF, Mortality) in a single execution.
 
     Args:
         github_repo_url (str): URL of the GitHub repository containing the ASCOPD code and data.
-        target_col (str): Target column for the analyses.
         branch (str): Branch name to pull from (defaults to 'main').
         sensitivity (float): Sensitivity parameter for the explainer analysis. Defaults to 0.7.
     """
-
-    if target_col not in ["VenDep", "ARF", "Mortality"]:
-        raise ValueError(f"Invalid target_col: {target_col}")
 
     repo_task = download_repo(github_repo_url=github_repo_url, branch=branch)
     repo_task.set_caching_options(False)
@@ -371,7 +363,6 @@ def ascopd_pipeline(
     fairness_task = fairness_analysis(
         project_files=repo_task.outputs["project_files"],
         data=repo_task.outputs["data"],
-        target_col=target_col,
     )
     fairness_task.set_caching_options(False)
     fairness_task.set_cpu_request("6000m")
@@ -383,7 +374,6 @@ def ascopd_pipeline(
         project_files=repo_task.outputs["project_files"],
         data=repo_task.outputs["data"],
         sensitivity=sensitivity,
-        target_col=target_col,
     )
     explainer_task.after(fairness_task)
     explainer_task.set_caching_options(False)

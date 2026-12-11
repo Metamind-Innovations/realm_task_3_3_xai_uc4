@@ -1,9 +1,9 @@
-from typing import Union
+from typing import Union, Dict, List
 import pandas as pd
 import matplotlib.pyplot as plt
 import argparse
 from pathlib import Path
-from utils import load_json
+from utils import load_json, target_label
 
 
 def is_feature_permulation_results(data: list) -> bool:
@@ -41,58 +41,47 @@ def is_counterfactuals(data: list) -> bool:
 
 
 def plot_importances(
+        ax,
         features: Union[list, pd.Series],
         importances: Union[list, pd.Series],
         title: str = "",
         xlabel: str = "",
         ylabel: str = "",
-        figsize: tuple[int, int] = (8, 4),
-        output_path: str = None,
-        show: bool = False,
-        explanation_text: str = None,
 ) -> None:
-    """Plot a horizontal bar chart of feature importances with annotations.
+    """Plot a horizontal bar chart of feature importances with annotations on the given axis.
     Features and importances can be provided as lists or pandas Series.
     The function adds a small space after the longest bar and annotates each bar
     with its importance value.
 
+    :param ax: Matplotlib axis to draw on.
     :param features: Names of the features.
     :type features: list or pd.Series
     :param importances: Importance values corresponding to the features.
     :type importances: list or pd.Series
-    :param title: Plot title. Defaults to "".
+    :param title: Subplot title. Defaults to "".
     :type title: str, optional
     :param xlabel: Label for the x-axis. Defaults to "".
     :type xlabel: str, optional
     :param ylabel: Label for the y-axis. Defaults to "".
     :type ylabel: str, optional
-    :param figsize: Figure size in inches. Defaults to (6, 4).
-    :type figsize: tuple[int, int], optional
-    :param output_path: File path to save the plot. If None, does not save.
-    :type output_path: str, optional
-    :param show: Whether to display the plot interactively. Defaults to False.
-    :type show: bool, optional
-    :param explanation_text: Explanatory text to display below the plot. Defaults to None.
-    :type explanation_text: str, optional
     """
 
-    plt.figure(figsize=figsize)
+    bars = ax.barh(features, importances, color="steelblue")
+    ax.invert_yaxis()
 
-    bars = plt.barh(features, importances, color="steelblue")
-    plt.gca().invert_yaxis()
-
-    plt.title(title)
-    plt.xlabel(xlabel)
-    plt.ylabel(ylabel)
+    ax.set_title(title, fontsize=12, fontweight="bold")
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
 
     xmin = min(importances)
     xmax = max(importances)
-    x_range = xmax - xmin
+    # Avoid a zero-width axis when all importances are equal (e.g. all 0)
+    x_range = (xmax - xmin) or (abs(xmax) or 1)
 
     xlim_min = xmin - (x_range * 0.12) if xmin < 0 else 0
-    xlim_max = xmax + (x_range * 0.12) if xmax > 0 else 0
+    xlim_max = xmax + (x_range * 0.12) if xmax > 0 else x_range * 0.12
 
-    plt.xlim(xlim_min, xlim_max)
+    ax.set_xlim(xlim_min, xlim_max)
 
     for bar, val in zip(bars, importances):
         if val >= 0:
@@ -102,7 +91,7 @@ def plot_importances(
             text_x = val - (x_range * 0.01)
             text_ha = "right"
 
-        plt.text(
+        ax.text(
             text_x,
             bar.get_y() + bar.get_height() / 2,
             f"{val:.2f}",
@@ -110,27 +99,13 @@ def plot_importances(
             ha=text_ha,
         )
 
-    if explanation_text:
-        plt.figtext(0.5, 0.02, explanation_text, ha='center', fontsize=10,
-                    style='italic', color='#555555', wrap=True)
-        plt.tight_layout(rect=[0, 0.06, 1, 1])
-    else:
-        plt.tight_layout()
-
-    if output_path:
-        plt.savefig(output_path, dpi=300, bbox_inches="tight")
-
-    if show:
-        plt.show()
-    else:
-        plt.close()
-
 
 def visualize_explanations(analysis_results: Path, output_dir: Path) -> None:
     """Visualize permutation feature importance or counterfactual explanations and save plots.
-    This function loads analysis results from a JSON file, determines whether the results
-    are from permutation feature importance or counterfactual analysis, sorts the features
-    by importance, and creates a horizontal bar plot with annotated importance values.
+    This function loads analysis results from a JSON file (results of all model outputs keyed
+    by target), determines whether the results are from permutation feature importance or
+    counterfactual analysis, sorts the features by importance per target, and creates a
+    single figure with one horizontal bar subplot per target, in a row (1 x N grid).
 
     :param analysis_results: Path to the JSON file containing analysis results.
     :type analysis_results: str or Path
@@ -142,57 +117,67 @@ def visualize_explanations(analysis_results: Path, output_dir: Path) -> None:
 
     raw_data = load_json(analysis_results)
 
+    if not (isinstance(raw_data, dict) and isinstance(raw_data.get("results"), dict)
+            and raw_data["results"]):
+        raise ValueError(
+            "Invalid data passed. Expected a 'results' key with per-target analysis results."
+        )
+
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    sensitivity = None
-    method_from_metadata = None
+    metadata = raw_data.get("metadata", {})
+    sensitivity = metadata.get("sensitivity")
+    method_from_metadata = metadata.get("method")
+    results_per_target: Dict[str, List[Dict]] = raw_data["results"]
+    targets = list(results_per_target.keys())
 
-    if isinstance(raw_data, dict) and "results" in raw_data:
-        metadata = raw_data.get("metadata", {})
-        sensitivity = metadata.get("sensitivity")
-        method_from_metadata = metadata.get("method")
-        analysis_results = raw_data["results"]
-    else:
-        analysis_results = raw_data
-
-    if is_feature_permulation_results(analysis_results):
+    first_results = results_per_target[targets[0]]
+    if is_feature_permulation_results(first_results):
         method = "feature_permutation" if method_from_metadata is None else method_from_metadata
         sort_column = "Permutation_Importance"
         explanation_text = ("Positive values indicate features that improve model performance; "
                             "Negative values indicate features that degrade model performance when used by the model.")
-    elif is_counterfactuals(analysis_results):
+    elif is_counterfactuals(first_results):
         method = "counterfactuals" if method_from_metadata is None else method_from_metadata
         sort_column = "Counterfactuals_Importance"
         explanation_text = (
-            "Shows which characteristics would need to change to alter the ventilator dependence prediction; "
+            "Shows which characteristics would need to change to alter the model's prediction for each outcome; "
             "higher values indicate features that are key drivers of the model's decisions")
     else:
         raise ValueError(
             "Invalid data passed. Expected keys were not found in analysis results."
         )
 
-    analysis_results = pd.DataFrame(analysis_results)
-    analysis_results.sort_values(by=sort_column, ascending=False, inplace=True)
-
-    features = analysis_results["Feature"].to_list()
-    importances = analysis_results[sort_column].to_list()
-
-    if sensitivity is not None and method_from_metadata is not None:
-        formatted_method = method_from_metadata.replace('_', ' ').title()
+    formatted_method = method.replace('_', ' ').title()
+    if sensitivity is not None:
         title = f'Sensitivity [0,1]: {sensitivity}, Methodology: {formatted_method}'
     else:
-        formatted_method = method.replace('_', ' ').title()
         title = f"{formatted_method} Importance Analysis"
 
-    plot_importances(
-        features=features,
-        importances=importances,
-        title=title,
-        xlabel="Importance",
-        ylabel="Feature",
-        output_path=output_dir.joinpath(f"{method.replace('_', ' ').title()} Importance.png"),
-        explanation_text=explanation_text,
-    )
+    n_cols = len(targets)
+    fig, axes = plt.subplots(1, n_cols, figsize=(8 * n_cols, 6), squeeze=False)
+    fig.suptitle(title, fontsize=16, fontweight="bold")
+
+    for col, target in enumerate(targets):
+        target_df = pd.DataFrame(results_per_target[target])
+        target_df.sort_values(by=sort_column, ascending=False, inplace=True)
+
+        plot_importances(
+            ax=axes[0][col],
+            features=target_df["Feature"].to_list(),
+            importances=target_df[sort_column].to_list(),
+            title=target_label(target),
+            xlabel="Importance",
+            ylabel="Feature" if col == 0 else "",
+        )
+
+    fig.text(0.5, 0.01, explanation_text, ha='center', fontsize=10,
+             style='italic', color='#555555', wrap=True)
+    plt.tight_layout(rect=[0, 0.04, 1, 0.95])
+
+    output_path = output_dir.joinpath(f"{formatted_method} Importance.png")
+    plt.savefig(output_path, dpi=300, bbox_inches="tight")
+    plt.close()
 
     print(f"Plots stored in {output_dir}")
 
@@ -209,6 +194,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--analysis_results",
+        required=True,
         help="Analysis JSON file path",
     )
     parser.add_argument(
