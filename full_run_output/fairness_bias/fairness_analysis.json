@@ -1,0 +1,151 @@
+{
+    "metadata": {
+        "fairness_method": "equalized_odds",
+        "bias_method": "demographic_parity",
+        "targets": [
+            "VenDep",
+            "ARF",
+            "Mortality"
+        ]
+    },
+    "results": {
+        "VenDep": {
+            "equalized_odds_metrics": {
+                "age": {
+                    "error_rates_by_group": {
+                        "70+": {
+                            "false_positive_rate": 0.625
+                        },
+                        "<40": {
+                            "false_positive_rate": 0.0
+                        },
+                        "55-69": {
+                            "false_positive_rate": 0.375
+                        },
+                        "40-54": {
+                            "false_positive_rate": 1.0
+                        }
+                    }
+                },
+                "Sex": {
+                    "error_rates_by_group": {
+                        "0.0": {
+                            "false_positive_rate": 0.4166666666666667
+                        },
+                        "1.0": {
+                            "false_positive_rate": 0.6666666666666666
+                        }
+                    }
+                }
+            },
+            "demographic_parity_metrics": {
+                "age": {
+                    "prediction_rates_by_group": {
+                        "70+": 0.85,
+                        "<40": 0.6,
+                        "55-69": 0.6875,
+                        "40-54": 1.0
+                    }
+                },
+                "Sex": {
+                    "prediction_rates_by_group": {
+                        "0.0": 0.72,
+                        "1.0": 0.88
+                    }
+                }
+            }
+        },
+        "ARF": {
+            "equalized_odds_metrics": {
+                "age": {
+                    "error_rates_by_group": {
+                        "70+": {
+                            "false_positive_rate": 0.21052631578947367
+                        },
+                        "<40": {
+                            "false_positive_rate": 0.0
+                        },
+                        "55-69": {
+                            "false_positive_rate": 0.0625
+                        },
+                        "40-54": {
+                            "false_positive_rate": 0.0
+                        }
+                    }
+                },
+                "Sex": {
+                    "error_rates_by_group": {
+                        "0.0": {
+                            "false_positive_rate": 0.16
+                        },
+                        "1.0": {
+                            "false_positive_rate": 0.041666666666666664
+                        }
+                    }
+                }
+            },
+            "demographic_parity_metrics": {
+                "age": {
+                    "prediction_rates_by_group": {
+                        "70+": 0.25,
+                        "<40": 0.0,
+                        "55-69": 0.0625,
+                        "40-54": 0.0
+                    }
+                },
+                "Sex": {
+                    "prediction_rates_by_group": {
+                        "0.0": 0.16,
+                        "1.0": 0.08
+                    }
+                }
+            }
+        },
+        "Mortality": {
+            "equalized_odds_metrics": {
+                "age": {
+                    "error_rates_by_group": {
+                        "70+": {
+                            "false_positive_rate": 0.7894736842105263
+                        },
+                        "<40": {
+                            "false_positive_rate": 0.0
+                        },
+                        "55-69": {
+                            "false_positive_rate": 0.4
+                        },
+                        "40-54": {
+                            "false_positive_rate": 0.5
+                        }
+                    }
+                },
+                "Sex": {
+                    "error_rates_by_group": {
+                        "0.0": {
+                            "false_positive_rate": 0.6
+                        },
+                        "1.0": {
+                            "false_positive_rate": 0.47619047619047616
+                        }
+                    }
+                }
+            },
+            "demographic_parity_metrics": {
+                "age": {
+                    "prediction_rates_by_group": {
+                        "70+": 0.8,
+                        "<40": 0.0,
+                        "55-69": 0.4375,
+                        "40-54": 0.5555555555555556
+                    }
+                },
+                "Sex": {
+                    "prediction_rates_by_group": {
+                        "0.0": 0.6,
+                        "1.0": 0.52
+                    }
+                }
+            }
+        }
+    }
+}

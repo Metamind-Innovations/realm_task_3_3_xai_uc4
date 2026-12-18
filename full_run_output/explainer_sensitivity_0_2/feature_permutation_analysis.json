@@ -1,0 +1,235 @@
+{
+    "metadata": {
+        "sensitivity": 0.2,
+        "method": "feature_permutation",
+        "targets": [
+            "VenDep",
+            "ARF",
+            "Mortality"
+        ]
+    },
+    "results": {
+        "VenDep": [
+            {
+                "Feature": "age",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Sex",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Hemoglobin",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Platelet Count",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Urea Nitrogen",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Creatinine",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Sodium",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Potassium",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "ALT",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Glucose",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "PH",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "pO2",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "pCO2",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Bicarbonate",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Absolute Neutrophil Count",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Absolute Monocyte Count",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Eosinophils",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Absolute Lymphocyte Count",
+                "Permutation_Importance": 0.0
+            }
+        ],
+        "ARF": [
+            {
+                "Feature": "age",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Sex",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Hemoglobin",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Platelet Count",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Urea Nitrogen",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Creatinine",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Sodium",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Potassium",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "ALT",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Glucose",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "PH",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "pO2",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "pCO2",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Bicarbonate",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Absolute Neutrophil Count",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Absolute Monocyte Count",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Eosinophils",
+                "Permutation_Importance": 0.0
+            },
+            {
+                "Feature": "Absolute Lymphocyte Count",
+                "Permutation_Importance": 0.0
+            }
+        ],
+        "Mortality": [
+            {
+                "Feature": "age",
+                "Permutation_Importance": -0.019908897432117247
+            },
+            {
+                "Feature": "Sex",
+                "Permutation_Importance": -0.003238866396761131
+            },
+            {
+                "Feature": "Hemoglobin",
+                "Permutation_Importance": 0.04824695010453524
+            },
+            {
+                "Feature": "Platelet Count",
+                "Permutation_Importance": 0.02199039963745845
+            },
+            {
+                "Feature": "Urea Nitrogen",
+                "Permutation_Importance": -0.011404672457304038
+            },
+            {
+                "Feature": "Creatinine",
+                "Permutation_Importance": -0.0012459422985738877
+            },
+            {
+                "Feature": "Sodium",
+                "Permutation_Importance": -0.012415654520917674
+            },
+            {
+                "Feature": "Potassium",
+                "Permutation_Importance": 0.008254732465258773
+            },
+            {
+                "Feature": "ALT",
+                "Permutation_Importance": 0.041926541926541924
+            },
+            {
+                "Feature": "Glucose",
+                "Permutation_Importance": -0.002497174769318544
+            },
+            {
+                "Feature": "PH",
+                "Permutation_Importance": -0.009241051346314505
+            },
+            {
+                "Feature": "pO2",
+                "Permutation_Importance": -0.02232277526395173
+            },
+            {
+                "Feature": "pCO2",
+                "Permutation_Importance": 0.0008676475428721853
+            },
+            {
+                "Feature": "Bicarbonate",
+                "Permutation_Importance": -0.006716027768659349
+            },
+            {
+                "Feature": "Absolute Neutrophil Count",
+                "Permutation_Importance": -5.398110661268829e-05
+            },
+            {
+                "Feature": "Absolute Monocyte Count",
+                "Permutation_Importance": -0.003238866396761131
+            },
+            {
+                "Feature": "Eosinophils",
+                "Permutation_Importance": 0.015205894153262572
+            },
+            {
+                "Feature": "Absolute Lymphocyte Count",
+                "Permutation_Importance": -0.0021592442645074206
+            }
+        ]
+    }
+}

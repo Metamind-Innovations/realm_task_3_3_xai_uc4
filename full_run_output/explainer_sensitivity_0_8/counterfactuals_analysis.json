@@ -1,0 +1,235 @@
+{
+    "metadata": {
+        "sensitivity": 0.8,
+        "method": "counterfactuals",
+        "targets": [
+            "VenDep",
+            "ARF",
+            "Mortality"
+        ]
+    },
+    "results": {
+        "VenDep": [
+            {
+                "Feature": "Potassium",
+                "Counterfactuals_Importance": 0.8327402135231317
+            },
+            {
+                "Feature": "Eosinophils",
+                "Counterfactuals_Importance": 0.6654804270462633
+            },
+            {
+                "Feature": "pO2",
+                "Counterfactuals_Importance": 0.498220640569395
+            },
+            {
+                "Feature": "Platelet Count",
+                "Counterfactuals_Importance": 0.48398576512455516
+            },
+            {
+                "Feature": "Hemoglobin",
+                "Counterfactuals_Importance": 0.4483985765124555
+            },
+            {
+                "Feature": "Absolute Lymphocyte Count",
+                "Counterfactuals_Importance": 0.44483985765124556
+            },
+            {
+                "Feature": "age",
+                "Counterfactuals_Importance": 0.4306049822064057
+            },
+            {
+                "Feature": "Absolute Neutrophil Count",
+                "Counterfactuals_Importance": 0.4092526690391459
+            },
+            {
+                "Feature": "Absolute Monocyte Count",
+                "Counterfactuals_Importance": 0.398576512455516
+            },
+            {
+                "Feature": "PH",
+                "Counterfactuals_Importance": 0.3665480427046263
+            },
+            {
+                "Feature": "pCO2",
+                "Counterfactuals_Importance": 0.33807829181494664
+            },
+            {
+                "Feature": "Creatinine",
+                "Counterfactuals_Importance": 0.3167259786476868
+            },
+            {
+                "Feature": "Bicarbonate",
+                "Counterfactuals_Importance": 0.298932384341637
+            },
+            {
+                "Feature": "Urea Nitrogen",
+                "Counterfactuals_Importance": 0.2918149466192171
+            },
+            {
+                "Feature": "Glucose",
+                "Counterfactuals_Importance": 0.2669039145907473
+            },
+            {
+                "Feature": "Sodium",
+                "Counterfactuals_Importance": 0.2597864768683274
+            },
+            {
+                "Feature": "Sex",
+                "Counterfactuals_Importance": 0.22419928825622776
+            },
+            {
+                "Feature": "ALT",
+                "Counterfactuals_Importance": 0.20640569395017794
+            }
+        ],
+        "ARF": [
+            {
+                "Feature": "Bicarbonate",
+                "Counterfactuals_Importance": 0.442
+            },
+            {
+                "Feature": "Hemoglobin",
+                "Counterfactuals_Importance": 0.324
+            },
+            {
+                "Feature": "Urea Nitrogen",
+                "Counterfactuals_Importance": 0.272
+            },
+            {
+                "Feature": "Creatinine",
+                "Counterfactuals_Importance": 0.214
+            },
+            {
+                "Feature": "ALT",
+                "Counterfactuals_Importance": 0.184
+            },
+            {
+                "Feature": "Sodium",
+                "Counterfactuals_Importance": 0.174
+            },
+            {
+                "Feature": "Eosinophils",
+                "Counterfactuals_Importance": 0.16
+            },
+            {
+                "Feature": "Platelet Count",
+                "Counterfactuals_Importance": 0.152
+            },
+            {
+                "Feature": "age",
+                "Counterfactuals_Importance": 0.142
+            },
+            {
+                "Feature": "pCO2",
+                "Counterfactuals_Importance": 0.142
+            },
+            {
+                "Feature": "Glucose",
+                "Counterfactuals_Importance": 0.13
+            },
+            {
+                "Feature": "PH",
+                "Counterfactuals_Importance": 0.13
+            },
+            {
+                "Feature": "Potassium",
+                "Counterfactuals_Importance": 0.092
+            },
+            {
+                "Feature": "Absolute Monocyte Count",
+                "Counterfactuals_Importance": 0.076
+            },
+            {
+                "Feature": "pO2",
+                "Counterfactuals_Importance": 0.07
+            },
+            {
+                "Feature": "Absolute Neutrophil Count",
+                "Counterfactuals_Importance": 0.06
+            },
+            {
+                "Feature": "Sex",
+                "Counterfactuals_Importance": 0.056
+            },
+            {
+                "Feature": "Absolute Lymphocyte Count",
+                "Counterfactuals_Importance": 0.052
+            }
+        ],
+        "Mortality": [
+            {
+                "Feature": "Eosinophils",
+                "Counterfactuals_Importance": 0.366
+            },
+            {
+                "Feature": "age",
+                "Counterfactuals_Importance": 0.246
+            },
+            {
+                "Feature": "Hemoglobin",
+                "Counterfactuals_Importance": 0.216
+            },
+            {
+                "Feature": "pO2",
+                "Counterfactuals_Importance": 0.158
+            },
+            {
+                "Feature": "PH",
+                "Counterfactuals_Importance": 0.14
+            },
+            {
+                "Feature": "Platelet Count",
+                "Counterfactuals_Importance": 0.13
+            },
+            {
+                "Feature": "Sodium",
+                "Counterfactuals_Importance": 0.104
+            },
+            {
+                "Feature": "pCO2",
+                "Counterfactuals_Importance": 0.1
+            },
+            {
+                "Feature": "ALT",
+                "Counterfactuals_Importance": 0.096
+            },
+            {
+                "Feature": "Absolute Monocyte Count",
+                "Counterfactuals_Importance": 0.082
+            },
+            {
+                "Feature": "Absolute Lymphocyte Count",
+                "Counterfactuals_Importance": 0.08
+            },
+            {
+                "Feature": "Creatinine",
+                "Counterfactuals_Importance": 0.076
+            },
+            {
+                "Feature": "Urea Nitrogen",
+                "Counterfactuals_Importance": 0.074
+            },
+            {
+                "Feature": "Absolute Neutrophil Count",
+                "Counterfactuals_Importance": 0.074
+            },
+            {
+                "Feature": "Glucose",
+                "Counterfactuals_Importance": 0.066
+            },
+            {
+                "Feature": "Potassium",
+                "Counterfactuals_Importance": 0.064
+            },
+            {
+                "Feature": "Sex",
+                "Counterfactuals_Importance": 0.048
+            },
+            {
+                "Feature": "Bicarbonate",
+                "Counterfactuals_Importance": 0.046
+            }
+        ]
+    }
+}

@@ -189,6 +189,13 @@ Alternatively, the analyses can be executed as part of the Kubeflow pipeline com
 
 ## JSON Output
 
+The JSON examples below are taken from a full pipeline run on a 50-row dataset with all three model outputs
+(VenDep, ARF, Mortality). The complete JSON files of that run are available in
+the [full_run_output](./full_run_output) folder.
+
+The corresponding plots of the same run are shown in the [Visualizations Output](#visualizations-output) section
+(stored in the [media](./media) folder).
+
 ### Fairness and Bias Analysis Output
 
 The fairness and bias analysis outputs a JSON file, `fairness_analysis.json`, with the following structure.
@@ -206,27 +213,27 @@ The metrics are calculated for each model output (under `results`, keyed by `Ven
       "equalized_odds_metrics": {
         "age": {
           "error_rates_by_group": {
-            "55-69": {
-              "false_positive_rate": 0.16666666666666666
-            },
             "70+": {
-              "false_positive_rate": 0.09090909090909091
-            },
-            "40-54": {
-              "false_positive_rate": 0.0
+              "false_positive_rate": 0.625
             },
             "<40": {
-              "false_positive_rate": 0.125
+              "false_positive_rate": 0.0
+            },
+            "55-69": {
+              "false_positive_rate": 0.375
+            },
+            "40-54": {
+              "false_positive_rate": 1.0
             }
           }
         },
         "Sex": {
           "error_rates_by_group": {
-            "1.0": {
-              "false_positive_rate": 0.17647058823529413
-            },
             "0.0": {
-              "false_positive_rate": 0.041666666666666664
+              "false_positive_rate": 0.4166666666666667
+            },
+            "1.0": {
+              "false_positive_rate": 0.6666666666666666
             }
           }
         }
@@ -234,16 +241,16 @@ The metrics are calculated for each model output (under `results`, keyed by `Ven
       "demographic_parity_metrics": {
         "age": {
           "prediction_rates_by_group": {
-            "55-69": 0.4,
-            "70+": 0.19230769230769232,
-            "40-54": 0.16666666666666666,
-            "<40": 0.125
+            "70+": 0.85,
+            "<40": 0.6,
+            "55-69": 0.6875,
+            "40-54": 1.0
           }
         },
         "Sex": {
           "prediction_rates_by_group": {
-            "1.0": 0.25,
-            "0.0": 0.2
+            "0.0": 0.72,
+            "1.0": 0.88
           }
         }
       }
@@ -283,86 +290,86 @@ The examples below show the content of **a single output** (e.g. `results["VenDe
 If the sensitivity value is less than 0.5, permutation feature importance is applied and the results are saved in two
 JSON files, `feature_permutation_analysis.json` and `feature_permutation_analysis_detailed_results.json`. The structure of the per-output content is as follows:
 
-`feature_permutation_analysis.json` (`results["<output>"]`):
+`feature_permutation_analysis.json` (`results["Mortality"]`):
 
 ```json
 [
   {
     "Feature": "Hemoglobin",
-    "Permutation_Importance": 0.01168907071887786
+    "Permutation_Importance": 0.04824695010453524
   },
   {
     "Feature": "Urea Nitrogen",
-    "Permutation_Importance": 0.02337814143775572
+    "Permutation_Importance": -0.011404672457304038
   },
   {
     "Feature": "Potassium",
-    "Permutation_Importance": 0.01168907071887786
+    "Permutation_Importance": 0.008254732465258773
   },
   {
     "Feature": "pCO2",
-    "Permutation_Importance": 0.029222676797194647
+    "Permutation_Importance": 0.0008676475428721853
   },
   {
     "Feature": "Bicarbonate",
-    "Permutation_Importance": 0.017533606078316787
+    "Permutation_Importance": -0.006716027768659349
   }
 ]
 ```
 
-`feature_permutation_analysis_detailed_results.json` (`["<output>"]`):
+`feature_permutation_analysis_detailed_results.json` (`["Mortality"]`):
 
 ```json
 {
   "importances_mean": [
-    0.01168907071887786,
-    0.02337814143775572,
-    0.01168907071887786,
-    0.029222676797194647,
-    0.017533606078316787
+    0.04824695010453524,
+    -0.011404672457304038,
+    0.008254732465258773,
+    0.0008676475428721853,
+    -0.006716027768659349
   ],
   "importances_std": [
-    0.014316129414279252,
-    0.011689070718877858,
-    0.014316129414279252,
-    0.0,
-    0.014316129414279252
+    0.018871663886190767,
+    0.008289040537078601,
+    0.020196732229218778,
+    0.006015625341583753,
+    0.006614587879266395
   ],
   "importances": [
     [
-      0.069222676797194647,
-      0.0,
-      0.029222676797194647,
-      0.0,
-      0.029222676797194647
+      0.038461538461538464,
+      0.04723346828609987,
+      0.04296604296604295,
+      0.028657616892910992,
+      0.0839160839160839
     ],
     [
-      0.049222676797194647,
-      0.039222676797194647,
-      0.049222676797194647,
-      0.059222676797194647,
+      -0.0053981106612685514,
+      0.0,
+      -0.011088011088011107,
+      -0.023443223443223443,
+      -0.01709401709401709
+    ],
+    [
+      0.04723346828609987,
+      0.0,
+      -0.011088011088011107,
+      0.00512820512820511,
       0.0
     ],
     [
-      0.039222676797194647,
+      0.01000625390869292,
+      -0.0053981106612685514,
       0.0,
-      0.049222676797194647,
-      0.019222676797194647,
-      0.0
-    ],
-    [
-      0.029222676797194647,
-      0.019222676797194647,
-      0.039222676797194647,
-      0.069222676797194647,
-      0.059222676797194647
+      0.00512820512820511,
+      -0.0053981106612685514
     ],
     [
       0.0,
-      0.025222676797194647,
-      0.019222676797194647,
+      -0.0053981106612685514,
       0.0,
-      0.049222676797194647
+      -0.011088011088011107,
+      -0.01709401709401709
     ]
   ],
   "features": [
@@ -379,57 +386,57 @@ JSON files, `feature_permutation_analysis.json` and `feature_permutation_analysi
 
 If the sensitivity value is 0.5 or higher, counterfactual explanations are applied and the results are saved again in two JSON files, `counterfactuals_analysis.json` and `counterfactuals_analysis_detailed_results.json`. The structure of the per-output content is as follows:
 
-`counterfactuals_analysis.json` (`results["<output>"]`):
+`counterfactuals_analysis.json` (`results["VenDep"]`):
 
 ```json
 [
   {
-    "Feature": "Hemoglobin",
-    "Counterfactuals_Importance": 0.6818181818181818
-  },
-  {
     "Feature": "Potassium",
-    "Counterfactuals_Importance": 0.45454545454545453
+    "Counterfactuals_Importance": 0.8327402135231317
   },
   {
-    "Feature": "Bicarbonate",
-    "Counterfactuals_Importance": 0.4090909090909091
+    "Feature": "Eosinophils",
+    "Counterfactuals_Importance": 0.6654804270462633
   },
   {
-    "Feature": "Urea Nitrogen",
-    "Counterfactuals_Importance": 0.32954545454545453
+    "Feature": "pO2",
+    "Counterfactuals_Importance": 0.498220640569395
   },
   {
-    "Feature": "pCO2",
-    "Counterfactuals_Importance": 0.23863636363636365
+    "Feature": "Platelet Count",
+    "Counterfactuals_Importance": 0.48398576512455516
+  },
+  {
+    "Feature": "Hemoglobin",
+    "Counterfactuals_Importance": 0.4483985765124555
   }
 ]
 ```
 
-`counterfactuals_analysis_detailed_results.json` (`["<output>"]`):
+`counterfactuals_analysis_detailed_results.json` (`["VenDep"]`):
 
 ```json
 [
   {
     "Potassium": 1.0,
-    "Hemoglobin": 0.625,
-    "Bicarbonate": 0.625,
-    "pCO2": 0.375,
-    "Urea Nitrogen": 0.0
+    "Eosinophils": 1.0,
+    "Hemoglobin": 0.42857142857142855,
+    "pO2": 0.2857142857142857,
+    "Platelet Count": 0.2857142857142857
   },
   {
+    "Potassium": 1.0,
+    "Eosinophils": 1.0,
+    "pO2": 1.0,
     "Hemoglobin": 1.0,
-    "pCO2": 0.7,
-    "Urea Nitrogen": 0.6,
-    "Bicarbonate": 0.5,
-    "Potassium": 0.0
+    "Platelet Count": 0.0
   },
   {
-    "Hemoglobin": 0.7,
-    "Bicarbonate": 0.5,
-    "Urea Nitrogen": 0.4,
-    "Potassium": 0.1,
-    "pCO2": 0.1
+    "Potassium": 1.0,
+    "Eosinophils": 1.0,
+    "Hemoglobin": 0.3,
+    "pO2": 0.0,
+    "Platelet Count": 0.0
   },
   ...
 ]
@@ -484,6 +491,17 @@ For permutation feature importance:
 - The `feature_permutation_analysis_detailed_results.json` file provides detailed results, including mean, std, and
   individual importance scores for each feature across multiple shuffle and evaluation runs.
 - The visualization plot shows a bar chart of feature importances.
+
+***NOTE***: Permutation feature importance may return zero importance for all features of a model output. The
+importance of a feature is the drop of the F1 score when its values are shuffled, and since the model returns only
+class labels (no probabilities), the score changes only when a prediction flips. All importances are zero when the
+shuffled inputs never change the score, for example when:
+
+- the model predicts the same class for all rows of the dataset
+- the output has very few or no positive cases in the groundtruth labels, so the F1 score is already zero and cannot drop further
+- the dataset is small, so shuffling a single feature rarely changes any prediction
+
+In these cases, a higher sensitivity value (>= 0.5) is recommended, so that counterfactual explanations are used instead.
 
 For counterfactual explanations:
 
